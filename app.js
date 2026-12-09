@@ -20,6 +20,7 @@ const state = {
   turnIndex: 0,
   livesMode: false,
   activeQuestion: null,
+  roundFinished: false,
   unreadChat: 0,
   chatOpen: false
 };
@@ -60,7 +61,6 @@ function escapeHtml(str) {
   }[m]));
 }
 
-// Özel deste yazarken canlı görsel/emoji önizlemesi
 function updateCustomPreview() {
   const raw = $("custom-deck-input").value;
   const words = raw.split(/[\n,]+/).map((w) => w.trim()).filter(Boolean).slice(0, 24);
@@ -318,6 +318,7 @@ function broadcastState(extra = {}) {
     turnIndex: state.turnIndex,
     livesMode: state.livesMode,
     activeQuestion: state.activeQuestion,
+    roundFinished: state.roundFinished,
     ...extra
   });
 }
@@ -364,6 +365,12 @@ function handleHostReceive(senderId, data) {
     advanceTurn();
   } else if (data.type === "MAKE_GUESS") {
     handlePlayerGuess(senderId, data.cardName);
+  } else if (data.type === "REQUEST_NEW_ROUND") {
+    const requester = state.players.find((p) => p.id === senderId);
+    if (requester) {
+      toast(`${requester.name} yeni tur başlattı!`);
+    }
+    startNewRound();
   } else if (data.type === "CHAT") {
     const p = state.players.find((pl) => pl.id === senderId);
     if (p) {
@@ -383,15 +390,16 @@ function handleHostReceive(senderId, data) {
 
 function handleClientReceive(data) {
   if (data.type === "SYNC_STATE") {
-    const wasInWaiting = $("waiting-screen").classList.contains("active");
     state.players = data.players;
     state.deck = data.deck;
     state.turnIndex = data.turnIndex;
     state.livesMode = data.livesMode;
     state.activeQuestion = data.activeQuestion;
+    state.roundFinished = Boolean(data.roundFinished);
 
-    if (data.startGame && wasInWaiting) {
+    if (data.startGame) {
       state.knockedSet.clear();
+      $("round-end-modal").classList.add("hidden");
       showScreen("game-screen");
     }
 
@@ -448,7 +456,8 @@ function buildActiveDeck() {
 
 function startNewRound() {
   if (!state.isHost) {
-    toast("Oyunu sadece oda kurucusu başlatabilir.");
+    sendToHost({ type: "REQUEST_NEW_ROUND" });
+    toast("Yeni tur başlatılıyor...");
     return;
   }
   if (!Array.isArray(state.players) || state.players.length < 2) {
@@ -460,6 +469,7 @@ function startNewRound() {
   state.deck = buildActiveDeck();
   state.knockedSet.clear();
   state.activeQuestion = null;
+  state.roundFinished = false;
   state.turnIndex = Math.floor(Math.random() * state.players.length);
 
   const shuffled = [...state.deck].sort(() => Math.random() - 0.5);
@@ -518,6 +528,7 @@ function handlePlayerGuess(playerId, guessedName) {
 
   if (player.card && player.card.name === guessedName) {
     player.score += 100;
+    state.roundFinished = true;
     const summary = {
       winnerName: player.name,
       winnerAvatar: player.avatar,
@@ -525,6 +536,7 @@ function handlePlayerGuess(playerId, guessedName) {
       cardEmoji: player.card.emoji,
       reason: `${player.name}, alnındaki "${player.card.emoji} ${player.card.name}" kartını doğru tahmin ederek turu kazandı!`
     };
+    renderGameTable();
     showRoundEndModal(summary);
     broadcastState({ roundEnd: summary });
   } else {
@@ -544,11 +556,13 @@ function handlePlayerGuess(playerId, guessedName) {
 
     const alive = state.players.filter((p) => !p.burst);
     if (alive.length === 0) {
+      state.roundFinished = true;
       const summary = {
         winnerName: "Kimse",
         winnerAvatar: "💥",
         reason: "Masadaki tüm kuklalar yanlış tahmin yapıp patladı!"
       };
+      renderGameTable();
       showRoundEndModal(summary);
       broadcastState({ roundEnd: summary });
     } else {
@@ -558,11 +572,13 @@ function handlePlayerGuess(playerId, guessedName) {
 }
 
 function endRound(winner, reason) {
+  state.roundFinished = true;
   const summary = {
     winnerName: winner ? winner.name : "Kimse",
     winnerAvatar: winner ? winner.avatar : "💥",
     reason
   };
+  renderGameTable();
   showRoundEndModal(summary);
   broadcastState({ roundEnd: summary });
 }
@@ -599,6 +615,7 @@ function processBotVotes(targetCard, questionText) {
 }
 
 function runBotTurn() {
+  if (state.roundFinished) return;
   const bot = state.players[state.turnIndex];
   if (!bot || !bot.isBot || bot.burst) return;
 
@@ -612,7 +629,7 @@ function runBotTurn() {
   broadcastState({ chatSystem: `🤖 <b>${escapeHtml(bot.name)}</b> sordu: "${escapeHtml(q)}"` });
 
   setTimeout(() => {
-    if (state.players[state.turnIndex]?.id === bot.id) {
+    if (!state.roundFinished && state.players[state.turnIndex]?.id === bot.id) {
       advanceTurn();
     }
   }, 1800);
@@ -622,16 +639,24 @@ function renderGameTable() {
   const current = state.players[state.turnIndex];
   const isMyTurn = current && current.id === state.myId;
 
-  $("turn-indicator").textContent = current
-    ? (isMyTurn ? "⭐ SENİN SIRAN!" : `Sıra: ${current.name}`)
-    : "Bekleniyor";
+  if (state.roundFinished) {
+    $("turn-indicator").textContent = "🏁 Tur Bitti — Yeni Tur Bekleniyor";
+  } else {
+    $("turn-indicator").textContent = current
+      ? (isMyTurn ? "⭐ SENİN SIRAN!" : `Sıra: ${current.name}`)
+      : "Bekleniyor";
+  }
 
   const me = state.players.find((p) => p.id === state.myId);
   if (me) {
     $("my-avatar-display").textContent = me.burst ? "💥" : me.avatar;
-    $("my-forehead-mask").textContent = me.burst
-      ? `💥 PATLADIN! (Kartın: ${me.card ? me.card.emoji + " " + me.card.name : "?"})`
-      : "❓ ALNINDAKİ KART GİZLİ";
+    if (state.roundFinished && me.card) {
+      $("my-forehead-mask").textContent = `🃏 KARTIN: ${me.card.emoji} ${me.card.name}`;
+    } else if (me.burst) {
+      $("my-forehead-mask").textContent = `💥 PATLADIN! (Kartın: ${me.card ? me.card.emoji + " " + me.card.name : "?"})`;
+    } else {
+      $("my-forehead-mask").textContent = "❓ ALNINDAKİ KART GİZLİ";
+    }
     $("my-meta-info").textContent = `Puan: ${me.score} • Can: ${"❤️".repeat(Math.max(0, me.lives)) || "💀"}`;
   }
 
@@ -640,7 +665,7 @@ function renderGameTable() {
   state.players.forEach((p, idx) => {
     if (p.id === state.myId) return;
     const seat = document.createElement("div");
-    seat.className = "opponent-seat" + (idx === state.turnIndex ? " active-turn" : "") + (p.burst ? " burst" : "");
+    seat.className = "opponent-seat" + (!state.roundFinished && idx === state.turnIndex ? " active-turn" : "") + (p.burst ? " burst" : "");
     seat.innerHTML = `
       <div class="forehead-card">
         <div class="forehead-emoji">${p.card ? p.card.emoji : "🃏"}</div>
@@ -654,7 +679,7 @@ function renderGameTable() {
     row.appendChild(seat);
   });
 
-  const disabled = !isMyTurn || (me && me.burst);
+  const disabled = state.roundFinished || !isMyTurn || (me && me.burst);
   $("btn-open-question").disabled = disabled;
   $("btn-pass-turn").disabled = disabled;
   $("btn-open-guess").disabled = disabled;
@@ -689,7 +714,7 @@ function renderWalnutBoard() {
 function renderVoteBanner() {
   const banner = $("vote-banner");
   const q = state.activeQuestion;
-  if (!q) {
+  if (!q || state.roundFinished) {
     banner.classList.add("hidden");
     return;
   }
@@ -725,7 +750,8 @@ function showRoundEndModal(summary) {
     list.appendChild(row);
   });
 
-  $("btn-next-round").style.display = state.isHost ? "inline-flex" : "none";
+  // Artık tüm oyuncular yeni tur başlatabilir
+  $("btn-next-round").style.display = "inline-flex";
 }
 
 function resetToLobby() {
@@ -736,6 +762,7 @@ function resetToLobby() {
   state.connections = {};
   state.hostConn = null;
   state.players = [];
+  state.roundFinished = false;
   $("round-end-modal").classList.add("hidden");
   $("vote-banner").classList.add("hidden");
   showScreen("lobby-screen");
@@ -772,6 +799,11 @@ window.addEventListener("DOMContentLoaded", () => {
   $("btn-add-bot-lobby").onclick = addBotToLobby;
   $("btn-start-game").onclick = startNewRound;
   $("btn-next-round").onclick = startNewRound;
+
+  // Tur sonu modalını kapatma ve odadan çıkma butonları
+  $("btn-close-round-end").onclick = () => $("round-end-modal").classList.add("hidden");
+  $("btn-round-dismiss").onclick = () => $("round-end-modal").classList.add("hidden");
+  $("btn-round-leave").onclick = resetToLobby;
 
   $("btn-auto-eliminate").onclick = () => {
     let count = 0;

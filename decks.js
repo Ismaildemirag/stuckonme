@@ -11,7 +11,6 @@ const QUICK_QUESTIONS = [
   "Dört ayağım var mı?"
 ];
 
-// Türkçe ve İngilizce anahtar kelimeleri otomatik görsele/emojiye çeviren sözlük
 const KEYWORD_EMOJI_MAP = [
   // Meyve, Sebze & Yiyecek
   { keys: ["elma", "apple"], emoji: "🍎", tags: ["yemek", "meyve", "tatlı", "küçük"] },
@@ -68,8 +67,8 @@ const KEYWORD_EMOJI_MAP = [
   { keys: ["kelebek", "butterfly"], emoji: "🦋", tags: ["canlı", "böcek", "uçar", "küçük"] },
   { keys: ["balık", "balik", "fish"], emoji: "🐟", tags: ["canlı", "deniz", "yüzer"] },
   { keys: ["köpekbalığı", "shark"], emoji: "🦈", tags: ["canlı", "deniz", "yüzer", "büyük"] },
-  { keys: ["yunus", "dolphin"], emoji: "🐬", tags: ["canlı", "deniz", "yüzer"] },
-  { keys: ["ahtapot", "octopus"], emoji: ["🐙", "tags": ["canlı", "deniz", "yüzer"] },
+  { keys: ["yunus", "dolphin"], emoji: "🐬", tags: ["canlı", "memeli", "deniz", "yüzer"] },
+  { keys: ["ahtapot", "octopus"], emoji: "🐙", tags: ["canlı", "deniz", "yüzer"] },
   { keys: ["kurbağa", "kurbaga", "frog"], emoji: "🐸", tags: ["canlı", "küçük"] },
   { keys: ["kaplumbağa", "kaplumbaga", "turtle"], emoji: "🐢", tags: ["canlı", "dört ayak"] },
   { keys: ["yılan", "yilan", "snake"], emoji: "🐍", tags: ["canlı"] },
@@ -122,7 +121,7 @@ const KEYWORD_EMOJI_MAP = [
 const FALLBACK_EMOJIS = ["🃏", "🎯", "🎲", "🧩", "🔮", "🪄", "📌", "🏷️", "⭐", "🎈", "🎁", "🔔"];
 
 function matchCardVisual(rawName) {
-  const clean = rawName.trim();
+  const clean = String(rawName || "").trim();
   const lower = clean.toLocaleLowerCase("tr");
   for (const item of KEYWORD_EMOJI_MAP) {
     if (item.keys.some((k) => lower === k || lower.includes(k))) {
@@ -138,7 +137,6 @@ function matchCardVisual(rawName) {
   };
 }
 
-// Geniş kart havuzları (her turda içinden rastgele 24 kart seçilir!)
 const CARD_PACKS = {
   animals: [
     { name: "Aslan", emoji: "🦁", tags: ["canlı", "memeli", "büyük", "dört ayak"] },
@@ -239,7 +237,7 @@ const CARD_PACKS = {
     { name: "Stadyum", emoji: "🏟️", tags: ["büyük"] },
     { name: "Kaleci Eldiveni", emoji: "🧤", tags: ["eşya", "küçük"] },
     { name: "Krampon", emoji: "👟", tags: ["eşya", "küçük"] },
-    { name: "Teknik Direktör", emoji: " clipboard".trim() ? "📋" : "📋", tags: ["insan", "meslek"] },
+    { name: "Teknik Direktör", emoji: "📋", tags: ["insan", "meslek"] },
     { name: "Taraftar", emoji: "📣", tags: ["insan"] },
     { name: "Korner Bayrağı", emoji: "🚩", tags: ["eşya"] },
     { name: "Altın Ayakkabı", emoji: "🥇", tags: ["eşya", "küçük"] },
@@ -344,7 +342,6 @@ const CARD_PACKS = {
   ]
 };
 
-// Karışık Kaos: Tüm kategorilerin birleşik büyük havuzu (her turda 24 tanesi rastgele seçilir)
 CARD_PACKS.mixed = [
   ...CARD_PACKS.animals,
   ...CARD_PACKS.kitchen,

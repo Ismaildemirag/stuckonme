@@ -1,3 +1,9 @@
+window.addEventListener("error", (ev) => {
+  try {
+    toast("Hata: " + (ev.message || "Beklenmeyen durum"));
+  } catch (_) {}
+});
+
 // STUCK ON ME - P2P & Bot Web Party Game
 const state = {
   peer: null,
@@ -76,6 +82,7 @@ function initLobby() {
   $("player-name").value = savedName;
 
   const picker = $("avatar-picker");
+  picker.innerHTML = "";
   AVATARS.forEach((av, idx) => {
     const btn = document.createElement("div");
     btn.className = "avatar-option" + (idx === 0 ? " selected" : "");
@@ -110,6 +117,11 @@ function generateRoomCode() {
 }
 
 function createRoom() {
+  if (typeof Peer === "undefined") {
+    toast("PeerJS yüklenemedi. Bot modunu kullanabilirsin veya bağlantını kontrol et.");
+    return;
+  }
+
   const profile = getPlayerProfile();
   const code = generateRoomCode();
   state.isHost = true;
@@ -158,13 +170,18 @@ function createRoom() {
   });
 
   peer.on("error", (err) => {
-    toast("Bağlantı hatası: " + err.type);
+    toast("Bağlantı hatası: " + (err && err.type ? err.type : "Bilinmeyen hata"));
     $("btn-create-room").disabled = false;
     $("btn-create-room").textContent = "🏠 Yeni Oda Kur (2–8 Kişi)";
   });
 }
 
 function joinRoom() {
+  if (typeof Peer === "undefined") {
+    toast("PeerJS yüklenemedi. Bot modunu kullanabilirsin veya bağlantını kontrol et.");
+    return;
+  }
+
   const code = $("room-code-input").value.trim().toUpperCase();
   if (code.length < 4) {
     toast("Lütfen geçerli bir oda kodu gir!");
@@ -397,7 +414,6 @@ function handleClientReceive(data) {
   }
 }
 
-// Her turda seçili desteden rastgele 24 kart seçer (Karışık Kaos dahil her turda farklı kartlar gelir)
 function buildActiveDeck() {
   const packKey = $("pack-select").value;
   if (packKey === "custom") {
@@ -431,8 +447,11 @@ function buildActiveDeck() {
 }
 
 function startNewRound() {
-  if (!state.isHost) return;
-  if (state.players.length < 2) {
+  if (!state.isHost) {
+    toast("Oyunu sadece oda kurucusu başlatabilir.");
+    return;
+  }
+  if (!Array.isArray(state.players) || state.players.length < 2) {
     toast("En az 2 oyuncu gerekli! Bot ekleyebilirsin.");
     return;
   }
@@ -497,7 +516,7 @@ function handlePlayerGuess(playerId, guessedName) {
 
   state.activeQuestion = null;
 
-  if (player.card.name === guessedName) {
+  if (player.card && player.card.name === guessedName) {
     player.score += 100;
     const summary = {
       winnerName: player.name,
@@ -611,7 +630,7 @@ function renderGameTable() {
   if (me) {
     $("my-avatar-display").textContent = me.burst ? "💥" : me.avatar;
     $("my-forehead-mask").textContent = me.burst
-      ? `💥 PATLADIN! (Kartın: ${me.card.emoji} ${me.card.name})`
+      ? `💥 PATLADIN! (Kartın: ${me.card ? me.card.emoji + " " + me.card.name : "?"})`
       : "❓ ALNINDAKİ KART GİZLİ";
     $("my-meta-info").textContent = `Puan: ${me.score} • Can: ${"❤️".repeat(Math.max(0, me.lives)) || "💀"}`;
   }

@@ -5,20 +5,19 @@ const state = {
   isHost: false,
   isBotMode: false,
   roomCode: null,
-  connections: {}, // peerId -> DataConnection (Host tarafında)
-  hostConn: null,    // Client tarafında Host bağlantısı
+  connections: {},
+  hostConn: null,
 
-  players: [],       // { id, name, avatar, isBot, card, score, lives, burst }
-  deck: [],          // 24 kartlık aktif deste
+  players: [],
+  deck: [],
   knockedSet: new Set(),
   turnIndex: 0,
   livesMode: false,
-  activeQuestion: null, // { askerId, askerName, text, votes: {} }
+  activeQuestion: null,
   unreadChat: 0,
   chatOpen: false
 };
 
-// DOM Yardımcıları
 const $ = (id) => document.getElementById(id);
 
 function showScreen(screenId) {
@@ -55,7 +54,21 @@ function escapeHtml(str) {
   }[m]));
 }
 
-// BAŞLANGIÇ AYARLARI
+// Özel deste yazarken canlı görsel/emoji önizlemesi
+function updateCustomPreview() {
+  const raw = $("custom-deck-input").value;
+  const words = raw.split(/[\n,]+/).map((w) => w.trim()).filter(Boolean).slice(0, 24);
+  const bar = $("custom-preview-bar");
+  bar.innerHTML = "";
+  words.forEach((w) => {
+    const matched = matchCardVisual(w);
+    const chip = document.createElement("span");
+    chip.className = "preview-chip";
+    chip.textContent = `${matched.emoji} ${matched.name}`;
+    bar.appendChild(chip);
+  });
+}
+
 let selectedAvatar = AVATARS[0];
 
 function initLobby() {
@@ -75,7 +88,6 @@ function initLobby() {
     picker.appendChild(btn);
   });
 
-  // URL'de ?room=XXXXX varsa otomatik doldur
   const params = new URLSearchParams(window.location.search);
   const roomParam = params.get("room");
   if (roomParam) {
@@ -97,7 +109,6 @@ function generateRoomCode() {
   return code;
 }
 
-// PEERJS BAĞLANTI YÖNETİMİ
 function createRoom() {
   const profile = getPlayerProfile();
   const code = generateRoomCode();
@@ -218,12 +229,10 @@ function startBotPractice() {
   enterWaitingRoom();
 }
 
-// BEKLEME ODASI
 function enterWaitingRoom() {
   showScreen("waiting-screen");
   $("display-room-code").textContent = state.roomCode;
 
-  // Host olmayanlar ayar değiştiremez
   $("pack-select").disabled = !state.isHost;
   $("lives-mode-toggle").disabled = !state.isHost;
   $("btn-add-bot-lobby").style.display = state.isHost ? "inline-flex" : "none";
@@ -269,7 +278,6 @@ function addBotToLobby() {
   broadcastState();
 }
 
-// HOST & CLIENT MESAJ TRAFİĞİ
 function broadcast(payload) {
   Object.values(state.connections).forEach((conn) => {
     if (conn.open) conn.send(payload);
@@ -328,7 +336,6 @@ function handleHostReceive(senderId, data) {
     broadcastState({ chatSystem: `❓ <b>${escapeHtml(asker.name)}</b> sordu: "${escapeHtml(data.text)}"` });
     renderVoteBanner();
 
-    // Botlar otomatik ve mantıklı cevap verir!
     processBotVotes(asker.card, data.text);
   } else if (data.type === "VOTE") {
     if (!state.activeQuestion) return;
@@ -390,26 +397,37 @@ function handleClientReceive(data) {
   }
 }
 
-// OYUN BAŞLATMA & TUR YÖNETİMİ
+// Her turda seçili desteden rastgele 24 kart seçer (Karışık Kaos dahil her turda farklı kartlar gelir)
 function buildActiveDeck() {
   const packKey = $("pack-select").value;
   if (packKey === "custom") {
-    const lines = $("custom-deck-input").value
-      .split("\n")
+    const tokens = $("custom-deck-input").value
+      .split(/[\n,]+/)
       .map((l) => l.trim())
       .filter(Boolean);
-    const customCards = lines.slice(0, 24).map((name) => ({ name, emoji: "🃏", tags: [] }));
-    const filler = CARD_PACKS.mixed;
+
+    const uniqueCustom = [];
+    for (const w of tokens) {
+      const matched = matchCardVisual(w);
+      if (!uniqueCustom.some((c) => c.name.toLocaleLowerCase("tr") === matched.name.toLocaleLowerCase("tr"))) {
+        uniqueCustom.push(matched);
+      }
+      if (uniqueCustom.length >= 24) break;
+    }
+
+    const filler = [...CARD_PACKS.mixed].sort(() => Math.random() - 0.5);
     let i = 0;
-    while (customCards.length < 24) {
-      if (!customCards.some((c) => c.name === filler[i].name)) {
-        customCards.push(filler[i]);
+    while (uniqueCustom.length < 24 && i < filler.length) {
+      if (!uniqueCustom.some((c) => c.name.toLocaleLowerCase("tr") === filler[i].name.toLocaleLowerCase("tr"))) {
+        uniqueCustom.push(filler[i]);
       }
       i++;
     }
-    return customCards;
+    return uniqueCustom.slice(0, 24).sort(() => Math.random() - 0.5);
   }
-  return [...CARD_PACKS[packKey]];
+
+  const pool = [...(CARD_PACKS[packKey] || CARD_PACKS.mixed)];
+  return pool.sort(() => Math.random() - 0.5).slice(0, 24);
 }
 
 function startNewRound() {
@@ -425,7 +443,6 @@ function startNewRound() {
   state.activeQuestion = null;
   state.turnIndex = Math.floor(Math.random() * state.players.length);
 
-  // Kartları karıştır ve her oyuncunun alnına benzersiz bir kart yapıştır
   const shuffled = [...state.deck].sort(() => Math.random() - 0.5);
   state.players.forEach((p, idx) => {
     p.card = shuffled[idx % shuffled.length];
@@ -440,9 +457,9 @@ function startNewRound() {
   renderVoteBanner();
 
   const starter = state.players[state.turnIndex];
-  const msg = `🎲 Yeni tur başladı! İlk sıra <b>${escapeHtml(starter.name)}</b> oyuncusunda.`;
+  const msg = `🎲 Yeni tur başladı! Tahta yenilendi, ilk sıra <b>${escapeHtml(starter.name)}</b> oyuncusunda.`;
   addChatLog("Sistem", msg, true);
-  broadcastState({ startGame: true, chatSystem: msg, toast: "Oyun Başladı!" });
+  broadcastState({ startGame: true, chatSystem: msg, toast: "Yeni Tur Başladı!" });
 
   if (starter.isBot) {
     setTimeout(runBotTurn, 1400);
@@ -531,7 +548,6 @@ function endRound(winner, reason) {
   broadcastState({ roundEnd: summary });
 }
 
-// BOT YAPAY ZEKASI (Alıştırma Modu & Çok Oyunculu Botlar)
 function processBotVotes(targetCard, questionText) {
   if (!targetCard) return;
   const q = questionText.toLowerCase();
@@ -540,12 +556,12 @@ function processBotVotes(targetCard, questionText) {
   let answer = "BELKİ";
   if (q.includes("canlı") || q.includes("hayvan")) answer = tags.includes("canlı") ? "EVET" : "HAYIR";
   else if (q.includes("yemek") || q.includes("yiyecek") || q.includes("içecek") || q.includes("yenir"))
-    answer = (tags.includes("yemek") || tags.includes("içecek") || tags.includes("meyve") || tags.includes("tatlı")) ? "EVET" : "HAYIR";
+    answer = (tags.includes("yemek") || tags.includes("içecek") || tags.includes("meyve")) ? "EVET" : "HAYIR";
   else if (q.includes("insan") || q.includes("meslek")) answer = (tags.includes("insan") || tags.includes("meslek")) ? "EVET" : "HAYIR";
   else if (q.includes("uçar") || q.includes("uçabilir")) answer = tags.includes("uçar") ? "EVET" : "HAYIR";
   else if (q.includes("deniz") || q.includes("yüzer") || q.includes("su")) answer = (tags.includes("deniz") || tags.includes("yüzer")) ? "EVET" : "HAYIR";
   else if (q.includes("elektrik")) answer = tags.includes("elektrik") ? "EVET" : "HAYIR";
-  else if (q.includes("evde") || q.includes("mutfak")) answer = (tags.includes("evde") || tags.includes("mutfak") || tags.includes("evcil")) ? "EVET" : "HAYIR";
+  else if (q.includes("evde")) answer = tags.includes("evde") ? "EVET" : "HAYIR";
   else if (q.includes("büyük")) answer = tags.includes("büyük") ? "EVET" : "HAYIR";
   else if (q.includes("dört ayak")) answer = tags.includes("dört ayak") ? "EVET" : "HAYIR";
   else if (q.includes("sıcak")) answer = tags.includes("sıcak") ? "EVET" : "HAYIR";
@@ -567,7 +583,6 @@ function runBotTurn() {
   const bot = state.players[state.turnIndex];
   if (!bot || !bot.isBot || bot.burst) return;
 
-  // Bot düşük ihtimalle kendi kartını tahmin eder, genelde soru sorup pas geçer
   if (Math.random() < 0.14 && bot.card) {
     handlePlayerGuess(bot.id, bot.card.name);
     return;
@@ -584,7 +599,6 @@ function runBotTurn() {
   }, 1800);
 }
 
-// EKRAN ÇİZİMLERİ (RENDER)
 function renderGameTable() {
   const current = state.players[state.turnIndex];
   const isMyTurn = current && current.id === state.myId;
@@ -593,7 +607,6 @@ function renderGameTable() {
     ? (isMyTurn ? "⭐ SENİN SIRAN!" : `Sıra: ${current.name}`)
     : "Bekleniyor";
 
-  // Kendi durum kartım (Alnımdaki kart bana GİZLİ!)
   const me = state.players.find((p) => p.id === state.myId);
   if (me) {
     $("my-avatar-display").textContent = me.burst ? "💥" : me.avatar;
@@ -603,7 +616,6 @@ function renderGameTable() {
     $("my-meta-info").textContent = `Puan: ${me.score} • Can: ${"❤️".repeat(Math.max(0, me.lives)) || "💀"}`;
   }
 
-  // Diğer oyuncuların alın kartlarını GÖSTER
   const row = $("opponents-row");
   row.innerHTML = "";
   state.players.forEach((p, idx) => {
@@ -623,7 +635,6 @@ function renderGameTable() {
     row.appendChild(seat);
   });
 
-  // Alt aksiyon butonları
   const disabled = !isMyTurn || (me && me.burst);
   $("btn-open-question").disabled = disabled;
   $("btn-pass-turn").disabled = disabled;
@@ -668,7 +679,6 @@ function renderVoteBanner() {
   $("vote-asker").textContent = q.askerName;
   $("vote-question").textContent = `"${q.text}"`;
 
-  // Soruyu soran kişi oy veremez
   $("vote-buttons").style.display = q.askerId === state.myId ? "none" : "flex";
 
   const entries = Object.entries(q.votes).map(([pid, v]) => {
@@ -712,7 +722,6 @@ function resetToLobby() {
   showScreen("lobby-screen");
 }
 
-// OLAY DİNLEYİCİLERİ (EVENT LISTENERS)
 window.addEventListener("DOMContentLoaded", () => {
   initLobby();
 
@@ -734,14 +743,17 @@ window.addEventListener("DOMContentLoaded", () => {
   };
 
   $("pack-select").onchange = (e) => {
-    $("custom-deck-box").classList.toggle("hidden", e.target.value !== "custom");
+    const isCustom = e.target.value === "custom";
+    $("custom-deck-box").classList.toggle("hidden", !isCustom);
+    if (isCustom) updateCustomPreview();
   };
+
+  $("custom-deck-input").addEventListener("input", updateCustomPreview);
 
   $("btn-add-bot-lobby").onclick = addBotToLobby;
   $("btn-start-game").onclick = startNewRound;
   $("btn-next-round").onclick = startNewRound;
 
-  // Diğer oyuncuların alnındaki kartları tek tuşla kendi tahtamdan eleme
   $("btn-auto-eliminate").onclick = () => {
     let count = 0;
     state.players.forEach((p) => {
@@ -760,7 +772,6 @@ window.addEventListener("DOMContentLoaded", () => {
     toast("Tüm kartlar ayağa kaldırıldı.");
   };
 
-  // Soru Modalı
   const qqBox = $("quick-questions");
   QUICK_QUESTIONS.forEach((q) => {
     const chip = document.createElement("button");
@@ -782,7 +793,6 @@ window.addEventListener("DOMContentLoaded", () => {
     sendToHost({ type: "ASK_QUESTION", text });
   };
 
-  // Oylama Butonları
   document.querySelectorAll(".btn-vote").forEach((btn) => {
     btn.onclick = () => {
       sendToHost({ type: "VOTE", vote: btn.dataset.vote });
@@ -790,12 +800,10 @@ window.addEventListener("DOMContentLoaded", () => {
     };
   });
 
-  // Pas Geçme
   $("btn-pass-turn").onclick = () => {
     sendToHost({ type: "PASS_TURN" });
   };
 
-  // Gizli Tahmin Modalı
   $("btn-open-guess").onclick = () => {
     const grid = $("guess-grid");
     grid.innerHTML = "";
@@ -814,7 +822,6 @@ window.addEventListener("DOMContentLoaded", () => {
   };
   $("btn-cancel-guess").onclick = () => $("guess-modal").classList.add("hidden");
 
-  // Masa Şakaları
   $("btn-table-props").onclick = () => $("props-modal").classList.remove("hidden");
   $("btn-close-props").onclick = () => $("props-modal").classList.add("hidden");
   document.querySelectorAll(".prop-btn").forEach((btn) => {
@@ -824,7 +831,6 @@ window.addEventListener("DOMContentLoaded", () => {
     };
   });
 
-  // Sohbet Çekmecesi
   $("btn-chat-toggle").onclick = () => {
     state.chatOpen = true;
     state.unreadChat = 0;

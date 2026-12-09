@@ -226,14 +226,20 @@
     </div>
   </div>
 
-  <!-- Tur Sonu Modalı -->
+<!-- Tur Sonu Modalı -->
   <div id="round-end-modal" class="modal hidden">
     <div class="modal-card">
+      <div class="modal-top-bar">
+        <span class="label-muted">TUR SONUCU</span>
+        <button id="btn-close-round-end" class="btn btn-small btn-ghost" title="Kapat">✕</button>
+      </div>
       <div id="result-emoji" class="result-emoji">👑</div>
       <h2 id="result-title">Tur Bitti!</h2>
       <p id="result-desc" class="modal-sub"></p>
       <div id="round-reveal-list" class="reveal-list"></div>
-      <div class="modal-actions">
+      <div class="modal-actions modal-actions-wrap">
+        <button id="btn-round-leave" class="btn btn-ghost">🚪 Odadan Çık</button>
+        <button id="btn-round-dismiss" class="btn btn-secondary">👀 Masaya Bak</button>
         <button id="btn-next-round" class="btn btn-primary">🎲 Yeni Tur Başlat</button>
       </div>
     </div>

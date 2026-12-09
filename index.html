@@ -47,7 +47,7 @@
         <span>•</span>
         <span>🌐 Sunucusuz P2P Oda</span>
         <span>•</span>
-        <span>🃏 4 Farklı Deste + Özel Deste</span>
+        <span>🃏 8 Hazır Deste + Özel Deste</span>
       </div>
     </div>
   </section>
@@ -68,17 +68,22 @@
       </div>
 
       <div class="pack-selector-box">
-        <label for="pack-select">Kart Destesi Seç (24 Kartlık Ceviz Tahta)</label>
+        <label for="pack-select">Kart Destesi Seç (Her Turda Havuzdan Rastgele 24 Kart)</label>
         <select id="pack-select">
-          <option value="mixed">🎲 Karışık Kaos (Mixed Chaos)</option>
-          <option value="animals">🐾 Hayvanlar Alemi (Animal Kingdom)</option>
-          <option value="kitchen">🍳 Mutfak Kaosu (Kitchen Chaos)</option>
-          <option value="jobs">💼 Meslekler (Jobs)</option>
-          <option value="custom">✨ Özel Deste Oluştur (24 Kart Yaz)</option>
+          <option value="mixed">🎲 Karışık Kaos (Sürekli Değişen Havuz)</option>
+          <option value="animals">🐾 Hayvanlar Alemi</option>
+          <option value="kitchen">🍳 Mutfak Kaosu</option>
+          <option value="jobs">💼 Meslekler</option>
+          <option value="football">⚽ Futbol Dünyası & Stadyum</option>
+          <option value="gaming">🎮 Oyun & Sanal Dünya</option>
+          <option value="nature">🌋 Doğa, Uzay & Macera</option>
+          <option value="items">🧸 Günlük Eşya & Aksesuar</option>
+          <option value="custom">✨ Özel Deste Oluştur (Oto-Görsel Eşleştirme)</option>
         </select>
 
         <div id="custom-deck-box" class="hidden">
-          <textarea id="custom-deck-input" rows="4" placeholder="Her satıra 1 kelime/isim yaz (24 adet önerilir, eksikse otomatik tamamlanır)..."></textarea>
+          <textarea id="custom-deck-input" rows="4" placeholder="Her satıra 1 kelime yaz (Örn: elma, şemsiye, kedi, roket, pizza...) — görselleri otomatik gelir!"></textarea>
+          <div id="custom-preview-bar" class="custom-preview-bar"></div>
         </div>
 
         <div class="mode-row">
@@ -106,7 +111,6 @@
 
   <!-- ANA OYUN MASASI EKRANI -->
   <section id="game-screen" class="screen">
-    <!-- Üst Bilgi Barı -->
     <header class="top-bar">
       <div class="turn-pill" id="turn-indicator">Sıra: ---</div>
       <div class="top-actions">
@@ -116,11 +120,9 @@
       </div>
     </header>
 
-    <!-- Diğer Oyuncular & Alın Kartları (Yuvarlak Masa Üst Görünümü) -->
     <div class="table-arena">
       <div id="opponents-row" class="opponents-row"></div>
 
-      <!-- Ortadaki Masa Aksesuarları ve Sıra Oku -->
       <div class="table-center-props">
         <div class="my-forehead-status" id="my-status-card">
           <span class="my-avatar-mini" id="my-avatar-display">🧸</span>
@@ -132,7 +134,6 @@
       </div>
     </div>
 
-    <!-- 24 Kartlık Ceviz Tahta (Walnut Board) -->
     <main class="walnut-board-wrapper">
       <div class="board-toolbar">
         <span class="board-title">🪵 24 Kartlık Ceviz Tahta (<span id="remaining-count">24</span> açık)</span>
@@ -144,7 +145,6 @@
       <div id="walnut-board" class="walnut-grid"></div>
     </main>
 
-    <!-- Alt Kontrol Paneli (Soru Sor / Pas Geç / Gizli Tahmin Yap) -->
     <footer class="bottom-controls">
       <div id="turn-action-bar" class="action-bar">
         <button id="btn-open-question" class="btn btn-secondary">❓ Soru Sor</button>
@@ -158,7 +158,7 @@
   <div id="question-modal" class="modal hidden">
     <div class="modal-card">
       <h3>❓ Evet / Hayır Sorusu Sor</h3>
-      <p class="modal-desc">Sesli sohbetten (Discord/WhatsApp) veya buradan sorunu gönder, masadakiler Evet/Hayır oylasın!</p>
+      <p class="modal-desc">Sesli sohbetten veya buradan sorunu gönder, masadakiler Evet/Hayır oylasın!</p>
       <div class="quick-questions" id="quick-questions"></div>
       <input type="text" id="question-input" placeholder="Örn: Ben bir canlı mıyım?" maxlength="90" />
       <div class="modal-btns">

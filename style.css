@@ -115,6 +115,24 @@ input[type="text"]:focus, select:focus, textarea:focus {
   border-color: var(--gold);
 }
 
+.custom-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+  max-height: 84px;
+  overflow-y: auto;
+}
+
+.preview-chip {
+  background: rgba(255, 250, 240, 0.92);
+  color: var(--text-dark);
+  border-radius: 8px;
+  padding: 3px 7px;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
 .avatar-grid {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
@@ -426,7 +444,7 @@ input[type="text"]:focus, select:focus, textarea:focus {
 }
 
 .forehead-emoji {
-  font-size: 1.35rem;
+  font-size: 1.45rem;
   line-height: 1.1;
 }
 
@@ -550,7 +568,7 @@ input[type="text"]:focus, select:focus, textarea:focus {
 }
 
 .board-card .c-emoji {
-  font-size: 1.35rem;
+  font-size: 1.45rem;
   line-height: 1.1;
 }
 

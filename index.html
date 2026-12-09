@@ -2,237 +2,239 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Stuck On Me — Web Parti Oyunu</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stuck On Me — Alnındaki Kartı Bil!</title>
   <link rel="stylesheet" href="style.css" />
-  <!-- PeerJS (Ücretsiz WebRTC P2P Çok Oyunculu Bağlantı) -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
   <div id="toast-container"></div>
 
-  <!-- ANA MENÜ / LOBİ EKRANI -->
+  <!-- 1. Lobi Ekranı -->
   <section id="lobby-screen" class="screen active">
-    <div class="wood-card lobby-panel">
-      <div class="logo-badge">🎭 PARTY EDITION</div>
-      <h1 class="game-title">STUCK ON ME</h1>
-      <p class="subtitle">Alnındaki kartı herkes görüyor — sen hariç! Evet/Hayır soruları sor, 24 kartlık tahtadan ele, ilk tahmin eden sen ol.</p>
+    <div class="lobby-card">
+      <div class="logo-badge">🃏 STUCK ON ME</div>
+      <h1>Alnındaki Kartı Bil!</h1>
+      <p class="subtitle">Arkadaşların kartını görür, sen göremezsin. Sorular sor, ipucu topla ve doğru kartı tahmin et!</p>
 
       <div class="form-group">
         <label for="player-name">Oyuncu Adın</label>
-        <input type="text" id="player-name" maxlength="16" placeholder="Örn: İsmail" autocomplete="off" />
+        <input id="player-name" type="text" maxlength="20" placeholder="Örn: İsmail" />
       </div>
 
       <div class="form-group">
-        <label>Kukla Avatarın</label>
-        <div id="avatar-picker" class="avatar-grid"></div>
+        <label>Avatar Seç</label>
+        <div id="avatar-picker" class="avatar-picker"></div>
       </div>
 
       <div class="lobby-actions">
-        <button id="btn-create-room" class="btn btn-primary btn-lg">🏠 Yeni Oda Kur (2–8 Kişi)</button>
+        <button id="btn-create-room" class="btn btn-primary">🏠 Yeni Oda Kur (2–8 Kişi)</button>
 
-        <div class="join-box">
-          <input type="text" id="room-code-input" maxlength="6" placeholder="ODA KODU" autocomplete="off" />
+        <div class="join-row">
+          <input id="room-code-input" type="text" maxlength="8" placeholder="ODA KODU" />
           <button id="btn-join-room" class="btn btn-secondary">Katıl</button>
         </div>
 
-        <button id="btn-bot-mode" class="btn btn-accent">🤖 Tek Kişilik Bot Masası (Alıştırma)</button>
-      </div>
-
-      <div class="rules-mini">
-        <span>📱 Tam Mobil Uyumlu</span>
-        <span>•</span>
-        <span>🌐 Sunucusuz P2P Oda</span>
-        <span>•</span>
-        <span>🃏 8 Hazır Deste + Özel Deste</span>
+        <button id="btn-bot-mode" class="btn btn-ghost">🤖 Botlarla Tek Başına Dene</button>
       </div>
     </div>
   </section>
 
-  <!-- BEKLEME ODASI EKRANI -->
+  <!-- 2. Bekleme Odası -->
   <section id="waiting-screen" class="screen">
-    <div class="wood-card waiting-panel">
+    <div class="waiting-card">
       <div class="room-header">
         <div>
-          <span class="badge-label">ODA KODU</span>
-          <div class="room-code-display">
-            <span id="display-room-code">------</span>
-            <button id="btn-copy-code" class="btn-icon" title="Kodu Kopyala">📋</button>
-            <button id="btn-share-link" class="btn-icon" title="Davet Linkini Paylaş">🔗</button>
-          </div>
+          <span class="label-muted">ODA KODU</span>
+          <div id="display-room-code" class="room-code">-----</div>
         </div>
-        <button id="btn-leave-waiting" class="btn btn-danger btn-sm">Çıkış</button>
-      </div>
-
-      <div class="pack-selector-box">
-        <label for="pack-select">Kart Destesi Seç (Her Turda Havuzdan Rastgele 24 Kart)</label>
-        <select id="pack-select">
-          <option value="mixed">🎲 Karışık Kaos (Sürekli Değişen Havuz)</option>
-          <option value="animals">🐾 Hayvanlar Alemi</option>
-          <option value="kitchen">🍳 Mutfak Kaosu</option>
-          <option value="jobs">💼 Meslekler</option>
-          <option value="football">⚽ Futbol Dünyası & Stadyum</option>
-          <option value="gaming">🎮 Oyun & Sanal Dünya</option>
-          <option value="nature">🌋 Doğa, Uzay & Macera</option>
-          <option value="items">🧸 Günlük Eşya & Aksesuar</option>
-          <option value="custom">✨ Özel Deste Oluştur (Oto-Görsel Eşleştirme)</option>
-        </select>
-
-        <div id="custom-deck-box" class="hidden">
-          <textarea id="custom-deck-input" rows="4" placeholder="Her satıra 1 kelime yaz (Örn: elma, şemsiye, kedi, roket, pizza...) — görselleri otomatik gelir!"></textarea>
-          <div id="custom-preview-bar" class="custom-preview-bar"></div>
-        </div>
-
-        <div class="mode-row">
-          <label class="checkbox-label">
-            <input type="checkbox" id="lives-mode-toggle" />
-            <span>❤️ 2 Can Modu (Yanlış tahminde hemen patlama)</span>
-          </label>
+        <div class="room-share-actions">
+          <button id="btn-copy-code" class="btn btn-small btn-secondary">Kodu Kopyala</button>
+          <button id="btn-share-link" class="btn btn-small btn-ghost">Davet Linki</button>
         </div>
       </div>
 
-      <div class="players-list-box">
-        <h3>Masadaki Oyuncular (<span id="player-count">1</span>/8)</h3>
-        <div id="waiting-players-list" class="waiting-players"></div>
+      <div class="waiting-section">
+        <h3>Masadaki Oyuncular (<span id="player-count">0</span>/8)</h3>
+        <div id="waiting-players-list" class="players-grid"></div>
+      </div>
+
+      <div class="waiting-section settings-box">
+        <h3>Oyun Ayarları</h3>
+
+        <div class="setting-row">
+          <label for="pack-select">Kart Destesi</label>
+          <select id="pack-select">
+            <option value="mixed">🌈 Karışık Kaos (Her Tur Farklı 24 Kart)</option>
+            <option value="animals">🐾 Hayvanlar</option>
+            <option value="kitchen">🍳 Mutfak & Yiyecekler</option>
+            <option value="jobs">🧑‍🚀 Meslekler & Roller</option>
+            <option value="football">⚽ Futbol & Stadyum</option>
+            <option value="gaming">🎮 Oyun Dünyası</option>
+            <option value="nature">🌋 Doğa & Uzay</option>
+            <option value="items">🔑 Günlük Eşyalar</option>
+            <option value="custom">✏️ Özel Deste Yaz</option>
+          </select>
+        </div>
+
+        <div id="custom-deck-box" class="custom-deck-box hidden">
+          <label for="custom-deck-input">Kart isimlerini virgül veya satır ile gir (en fazla 24 kart):</label>
+          <textarea id="custom-deck-input" rows="4" placeholder="Örn: Ejderha, Pizza, Astronot, Gitar, Volkan, Şemsiye"></textarea>
+          <div id="custom-preview-bar" class="preview-bar"></div>
+        </div>
+
+        <div class="setting-row toggle-row">
+          <label for="lives-mode-toggle">💥 2 Can Modu (Yanlış tahminde ilkinde 1 can gider, ikincide patlar)</label>
+          <input id="lives-mode-toggle" type="checkbox" />
+        </div>
       </div>
 
       <div class="waiting-footer">
-        <p id="waiting-status-text">Arkadaşlarının oda koduyla katılmasını bekle veya bot ekle...</p>
-        <div class="host-controls">
+        <button id="btn-leave-waiting" class="btn btn-ghost">← Çık</button>
+        <div class="right-btns">
           <button id="btn-add-bot-lobby" class="btn btn-secondary">+ Bot Ekle</button>
-          <button id="btn-start-game" class="btn btn-primary btn-lg">🎮 Oyunu Başlat</button>
+          <button id="btn-start-game" class="btn btn-primary">🎲 Oyunu Başlat</button>
         </div>
       </div>
+      <p id="waiting-status-text" class="status-hint"></p>
     </div>
   </section>
 
-  <!-- ANA OYUN MASASI EKRANI -->
+  <!-- 3. Oyun Masası -->
   <section id="game-screen" class="screen">
-    <header class="top-bar">
-      <div class="turn-pill" id="turn-indicator">Sıra: ---</div>
-      <div class="top-actions">
-        <button id="btn-table-props" class="btn-chip" title="Masa Şakaları">🍿 Şaka</button>
-        <button id="btn-chat-toggle" class="btn-chip">💬 Sohbet <span id="unread-badge" class="unread hidden">0</span></button>
-        <button id="btn-quit-game" class="btn-chip btn-chip-danger">✖</button>
+    <header class="game-topbar">
+      <div class="top-left">
+        <span class="mini-badge">STUCK ON ME</span>
+        <span id="turn-indicator" class="turn-pill">Sıra bekleniyor</span>
+      </div>
+      <div class="top-right">
+        <button id="btn-chat-toggle" class="btn btn-small btn-secondary">
+          💬 Sohbet <span id="unread-badge" class="badge hidden">0</span>
+        </button>
+        <button id="btn-quit-game" class="btn btn-small btn-ghost">Çıkış</button>
       </div>
     </header>
 
-    <div class="table-arena">
-      <div id="opponents-row" class="opponents-row"></div>
+    <!-- Aktif Soru & Oylama Bandı -->
+    <div id="vote-banner" class="vote-banner hidden">
+      <div class="vote-info">
+        <strong id="vote-asker">Oyuncu</strong> sordu: <span id="vote-question"></span>
+      </div>
+      <div id="vote-buttons" class="vote-buttons">
+        <button class="btn btn-small btn-yes btn-vote" data-vote="EVET">👍 EVET</button>
+        <button class="btn btn-small btn-no btn-vote" data-vote="HAYIR">👎 HAYIR</button>
+        <button class="btn btn-small btn-maybe btn-vote" data-vote="BELKİ">🤔 BELKİ</button>
+      </div>
+      <div id="vote-results" class="vote-results"></div>
+    </div>
 
-      <div class="table-center-props">
-        <div class="my-forehead-status" id="my-status-card">
-          <span class="my-avatar-mini" id="my-avatar-display">🧸</span>
-          <div>
-            <div class="my-card-mystery" id="my-forehead-mask">❓ ALNINDAKİ KART GİZLİ</div>
-            <div class="my-meta" id="my-meta-info">Puan: 0 • Can: ❤️</div>
+    <main class="game-layout">
+      <!-- Sol / Üst: Rakipler ve Kendi Alnındaki Gizli Kart -->
+      <aside class="table-panel">
+        <h3>Masadaki Rakipler</h3>
+        <div id="opponents-row" class="opponents-row"></div>
+
+        <div class="my-status-card">
+          <div class="my-avatar-wrap">
+            <span id="my-avatar-display" class="my-avatar">🧸</span>
+          </div>
+          <div class="my-details">
+            <div id="my-forehead-mask" class="forehead-hidden">❓ ALNINDAKİ KART GİZLİ</div>
+            <div id="my-meta-info" class="my-meta">Puan: 0 • Can: ❤️</div>
           </div>
         </div>
-      </div>
-    </div>
 
-    <main class="walnut-board-wrapper">
-      <div class="board-toolbar">
-        <span class="board-title">🪵 24 Kartlık Ceviz Tahta (<span id="remaining-count">24</span> açık)</span>
-        <div class="board-tools">
-          <button id="btn-auto-eliminate" class="btn-mini" title="Masadaki diğer alın kartlarını otomatik devir">👁️ Görünenleri Ele</button>
-          <button id="btn-reset-board" class="btn-mini" title="Tüm kartları ayağa kaldır">↺ Sıfırla</button>
+        <div class="action-bar">
+          <button id="btn-open-question" class="btn btn-primary" disabled>❓ Soru Sor</button>
+          <button id="btn-pass-turn" class="btn btn-secondary" disabled>⏭️ Sırayı Geç</button>
+          <button id="btn-open-guess" class="btn btn-accent" disabled>🎯 Tahmin Et</button>
+          <button id="btn-table-props" class="btn btn-ghost">🎭 Tepki / Masa</button>
         </div>
-      </div>
-      <div id="walnut-board" class="walnut-grid"></div>
+      </aside>
+
+      <!-- Sağ / Ana: 24 Kartlık Eleme Tahtası -->
+      <section class="board-panel">
+        <div class="board-header">
+          <div>
+            <h3>Eleme Tahtası (<span id="remaining-count">24</span>/24 Açık)</h3>
+            <p class="board-hint">Olmayan ihtimalleri elemek için kartlara tıkla.</p>
+          </div>
+          <div class="board-tools">
+            <button id="btn-auto-eliminate" class="btn btn-small btn-secondary">👀 Görünenleri Ele</button>
+            <button id="btn-reset-board" class="btn btn-small btn-ghost">↺ Tahtayı Sıfırla</button>
+          </div>
+        </div>
+        <div id="walnut-board" class="walnut-board"></div>
+      </section>
     </main>
 
-    <footer class="bottom-controls">
-      <div id="turn-action-bar" class="action-bar">
-        <button id="btn-open-question" class="btn btn-secondary">❓ Soru Sor</button>
-        <button id="btn-pass-turn" class="btn btn-neutral">⏭️ Pas Geç</button>
-        <button id="btn-open-guess" class="btn btn-primary">🎯 Tahmin Et!</button>
+    <!-- Sohbet Çekmecesi -->
+    <aside id="chat-drawer" class="chat-drawer hidden">
+      <div class="chat-header">
+        <h4>💬 Masa Sohbeti & Kayıtlar</h4>
+        <button id="btn-close-chat" class="btn btn-small btn-ghost">✕</button>
       </div>
-    </footer>
+      <div id="chat-messages" class="chat-messages"></div>
+      <div class="chat-input-row">
+        <input id="chat-input" type="text" maxlength="160" placeholder="Mesaj yaz..." />
+        <button id="btn-send-chat" class="btn btn-small btn-primary">Gönder</button>
+      </div>
+    </aside>
   </section>
 
-  <!-- SORU SORMA MODALI -->
+  <!-- Soru Sorma Modalı -->
   <div id="question-modal" class="modal hidden">
     <div class="modal-card">
-      <h3>❓ Evet / Hayır Sorusu Sor</h3>
-      <p class="modal-desc">Sesli sohbetten veya buradan sorunu gönder, masadakiler Evet/Hayır oylasın!</p>
-      <div class="quick-questions" id="quick-questions"></div>
-      <input type="text" id="question-input" placeholder="Örn: Ben bir canlı mıyım?" maxlength="90" />
-      <div class="modal-btns">
-        <button id="btn-cancel-question" class="btn btn-neutral">İptal</button>
-        <button id="btn-send-question" class="btn btn-primary">Soruyu Masaya Gönder</button>
+      <h3>❓ Soru Sor</h3>
+      <p class="modal-sub">Kendi kartını öğrenmek için evet/hayır sorusu sor veya hazır sorulardan seç.</p>
+      <div id="quick-questions" class="quick-questions"></div>
+      <input id="question-input" type="text" maxlength="140" placeholder="Sorunu yaz..." />
+      <div class="modal-actions">
+        <button id="btn-cancel-question" class="btn btn-ghost">İptal</button>
+        <button id="btn-send-question" class="btn btn-primary">Soruyu Sor</button>
       </div>
     </div>
   </div>
 
-  <!-- AKTİF SORU OYLAMA BANNERI -->
-  <div id="vote-banner" class="vote-banner hidden">
-    <div class="vote-text">
-      <strong id="vote-asker">Oyuncu</strong> soruyor: <span id="vote-question">"..."</span>
-    </div>
-    <div class="vote-buttons" id="vote-buttons">
-      <button class="btn-vote yes" data-vote="EVET">👍 EVET</button>
-      <button class="btn-vote no" data-vote="HAYIR">👎 HAYIR</button>
-      <button class="btn-vote maybe" data-vote="BELKİ">🤷 BELKİ</button>
-    </div>
-    <div id="vote-results" class="vote-results"></div>
-  </div>
-
-  <!-- TAHMİN ETME MODALI -->
+  <!-- Tahmin Modalı -->
   <div id="guess-modal" class="modal hidden">
-    <div class="modal-card">
-      <h3>🎯 Alnındaki Kartı Tahmin Et</h3>
-      <p class="modal-desc warning-text">⚠️ Dikkat! Yanlış tahmin edersen kuklan pamuklar saçarak PATLAR!</p>
+    <div class="modal-card modal-wide">
+      <h3>🎯 Alnındaki Kartı Tahmin Et!</h3>
+      <p class="modal-sub">Doğru bilirsen turu kazanırsın. Yanlış bilirsen can kaybedersin!</p>
       <div id="guess-grid" class="guess-grid"></div>
-      <div class="modal-btns">
-        <button id="btn-cancel-guess" class="btn btn-neutral">Vazgeç</button>
+      <div class="modal-actions">
+        <button id="btn-cancel-guess" class="btn btn-ghost">Vazgeç</button>
       </div>
     </div>
   </div>
 
-  <!-- MASA ŞAKALARI MODALI -->
+  <!-- Tepki / Masa Modalı -->
   <div id="props-modal" class="modal hidden">
     <div class="modal-card">
-      <h3>🍿 Masa Şakaları & Etkileşim</h3>
+      <h3>🎭 Masa Tepkisi Gönder</h3>
       <div class="props-grid">
-        <button class="prop-btn" data-prop="🍿 Patlamış mısır fırlattı!">🍿 Mısır Fırlat</button>
-        <button class="prop-btn" data-prop="📯 Düdük çaldı!">📯 Düdük Çal</button>
-        <button class="prop-btn" data-prop="🥤 İçeceğini masaya döktü!">🥤 İçecek Dök</button>
-        <button class="prop-btn" data-prop="📄 Kağıt topu attı!">📄 Kağıt Topu</button>
-        <button class="prop-btn" data-prop="🐱 Kedi Mochi'yi sevdi!">🐱 Mochi'yi Sev</button>
-        <button class="prop-btn" data-prop="🎵 Plak çaları değiştirdi!">🎵 Plak Çal</button>
+        <button class="btn btn-secondary prop-btn" data-prop="masaya alkış tuttu 👏">👏 Alkış</button>
+        <button class="btn btn-secondary prop-btn" data-prop="şaşkınlıkla baktı 😱">😱 Şaşırdı</button>
+        <button class="btn btn-secondary prop-btn" data-prop="kurnazca gülümsedi 😏">😏 Kurnaz</button>
+        <button class="btn btn-secondary prop-btn" data-prop="masaya kahve koydu ☕">☕ Kahve</button>
+        <button class="btn btn-secondary prop-btn" data-prop="büyük bir ipucu arıyor 🔍">🔍 İpucu</button>
+        <button class="btn btn-secondary prop-btn" data-prop="zamanı durdurdu ⏳">⏳ Bekle</button>
       </div>
-      <div class="modal-btns">
-        <button id="btn-close-props" class="btn btn-neutral">Kapat</button>
+      <div class="modal-actions">
+        <button id="btn-close-props" class="btn btn-ghost">Kapat</button>
       </div>
     </div>
   </div>
 
-  <!-- SOHBET ÇEKMECESİ -->
-  <aside id="chat-drawer" class="chat-drawer hidden">
-    <div class="chat-header">
-      <h4>💬 Masa Sohbeti & Olaylar</h4>
-      <button id="btn-close-chat" class="btn-icon">✖</button>
-    </div>
-    <div id="chat-messages" class="chat-messages"></div>
-    <div class="chat-input-row">
-      <input type="text" id="chat-input" placeholder="Mesaj yaz..." maxlength="120" />
-      <button id="btn-send-chat" class="btn btn-primary btn-sm">Gönder</button>
-    </div>
-  </aside>
-
-  <!-- TUR SONU / PATLAMA SONUÇ MODALI -->
+  <!-- Tur Sonu Modalı -->
   <div id="round-end-modal" class="modal hidden">
-    <div class="modal-card result-card">
+    <div class="modal-card">
       <div id="result-emoji" class="result-emoji">👑</div>
       <h2 id="result-title">Tur Bitti!</h2>
-      <p id="result-desc"></p>
+      <p id="result-desc" class="modal-sub"></p>
       <div id="round-reveal-list" class="reveal-list"></div>
-      <div class="modal-btns">
-        <button id="btn-next-round" class="btn btn-primary btn-lg">🔄 Yeni Tur Başlat</button>
+      <div class="modal-actions">
+        <button id="btn-next-round" class="btn btn-primary">🎲 Yeni Tur Başlat</button>
       </div>
     </div>
   </div>
